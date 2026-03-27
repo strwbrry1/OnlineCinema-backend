@@ -1,0 +1,32 @@
+{
+  "movies": [
+    {
+      "id": "0e5f",
+      "title": "test",
+      "description": "фыв",
+      "img": "",
+      "genreId": 2,
+      "directorId": 1
+    }
+  ],
+  "genres": [
+    {
+      "id": 1,
+      "name": "Фантастика"
+    },
+    {
+      "id": 2,
+      "name": "Боевик"
+    }
+  ],
+  "directors": [
+    {
+      "id": 1,
+      "name": "Алексей Балабанов"
+    },
+    {
+      "id": 2,
+      "name": "Ридли Скотт"
+    }
+  ]
+}

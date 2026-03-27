@@ -1,0 +1,3825 @@
+
+================================================================================
+PROJECT: backend
+SRC: ./src
+================================================================================
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\BackendApplication.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+import ru.ulstu.backend.api.mapper.DirectorMapper;
+import ru.ulstu.backend.api.mapper.GenreMapper;
+import ru.ulstu.backend.api.mapper.SeriesMapper;
+import ru.ulstu.backend.api.service.DirectorService;
+import ru.ulstu.backend.api.service.GenreService;
+import ru.ulstu.backend.api.service.SeriesService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.*;
+
+
+import java.util.Objects;
+
+@SpringBootApplication
+public class BackendApplication implements CommandLineRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(BackendApplication.class);
+
+    private final DirectorService directorService;
+    private final DirectorMapper directorMapper;
+    private final GenreService genreService;
+    private final GenreMapper genreMapper;
+    private final SeriesService movieService;
+    private final SeriesMapper movieMapper;
+
+    public BackendApplication(
+            DirectorService directorService, DirectorMapper directorMapper,
+            GenreService genreService, GenreMapper genreMapper,
+            SeriesService movieService, SeriesMapper movieMapper) {
+        this.directorService = directorService;
+        this.directorMapper = directorMapper;
+        this.genreService = genreService;
+        this.genreMapper = genreMapper;
+        this.movieService = movieService;
+        this.movieMapper = movieMapper;
+    }
+
+    @Override
+    public void run(String... args) {
+        if (args.length > 0 && Objects.equals("--populate", args[0])) {
+            populateData();
+        }
+    }
+
+    private void populateData() {
+        log.info("=== Creating default genres ===");
+        var genre1 = genreService.create(genreMapper.toRqDto("Боевик"));
+        var genre2 = genreService.create(genreMapper.toRqDto("Драма"));
+        var genre3 = genreService.create(genreMapper.toRqDto("Фантастика"));
+
+        log.info("=== Creating default directors ===");
+        var dir1 = directorService.create(directorMapper.toRqDto("Кристофер Нолан"));
+        var dir2 = directorService.create(directorMapper.toRqDto("Алексей Балабанов"));
+        var dir3 = directorService.create(directorMapper.toRqDto("Скотт Ридли"));
+
+        log.info("=== Creating default movies ===");
+        movieService.create(movieMapper.toRqDto(
+                "Марсианин",
+                "Марсианское выживание.",
+                "пикча",
+                dir1.getId(),
+                genre1.getId()
+        ));
+        movieService.create(movieMapper.toRqDto(
+                "Брат",
+                "Московская суета.",
+                "пикча",
+                dir2.getId(),
+                genre2.getId()
+        ));
+        movieService.create(movieMapper.toRqDto(
+                "Самый лучший фильм",
+                "Который еще не сняли.",
+                "пикча",
+                dir3.getId(),
+                genre3.getId()
+        ));
+
+        log.info("=== Default data successfully populated! ===");
+    }
+
+    public static void main(String[] args) {
+        SpringApplication.run(BackendApplication.class, args);
+    }
+}
+
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\configuration\Constants.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.configuration;
+
+public class Constants {
+    public static final String DEV_ORIGIN = "http://localhost:5173";
+    public static final String API_URL = "/api/1.0";
+
+    private Constants() {
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\configuration\WebConfig.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.configuration;
+
+import org.springframework.context.annotation.Configuration;
+import org.springframework.lang.NonNull;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+@Configuration
+public class WebConfig implements WebMvcConfigurer {
+    @Override
+    public void addCorsMappings(@NonNull CorsRegistry registry) {
+        registry
+                .addMapping(Constants.API_URL + "/**")
+                .allowedMethods("GET", "POST", "PUT", "DELETE")
+                .allowedOrigins(Constants.DEV_ORIGIN);
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\controller\DirectorController.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.controller;
+
+import java.util.List;
+
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.validation.Valid;
+import ru.ulstu.backend.api.configuration.Constants;
+import ru.ulstu.backend.api.entity.request.DirectorRq;
+import ru.ulstu.backend.api.entity.response.DirectorRs;
+import ru.ulstu.backend.api.service.DirectorService;
+
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+
+
+@RestController
+@RequestMapping(Constants.API_URL + DirectorController.URL)
+public class DirectorController {
+    public static final String URL = "/director";
+    private final DirectorService directorService;
+
+    public DirectorController(DirectorService directorService) {
+        this.directorService = directorService;
+    }
+
+    @GetMapping
+    public List<DirectorRs> getAll() {
+        return directorService.getAll();
+    }
+
+    @GetMapping("/{id}")
+    public DirectorRs get(@PathVariable int id) {
+        return directorService.get(id);
+    }
+
+    @PostMapping
+    public DirectorRs create(@RequestBody @Valid DirectorRq dto) {
+        return directorService.create(dto);
+    }
+
+    @PutMapping("/{id}")
+    public DirectorRs update(@PathVariable int id, @RequestBody @Valid DirectorRq dto) {
+        return directorService.update(id, dto);
+    }
+
+    @DeleteMapping("/{id}")
+    public DirectorRs delete(@PathVariable int id) {
+        return directorService.delete(id);
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\controller\EpisodeController.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.controller;
+
+import java.util.List;
+
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.validation.Valid;
+import ru.ulstu.backend.api.configuration.Constants;
+import ru.ulstu.backend.api.entity.request.EpisodeRq;
+import ru.ulstu.backend.api.entity.response.EpisodeRs;
+import ru.ulstu.backend.api.service.EpisodeService;
+
+@RestController
+@RequestMapping(Constants.API_URL + EpisodeController.URL)
+public class EpisodeController {
+    public static final String URL = "/episodes";
+    private final EpisodeService episodeService;
+
+    public EpisodeController(EpisodeService episodeService) {
+        this.episodeService = episodeService;
+    }
+
+    @GetMapping
+    public List<EpisodeRs> getAll() {
+        return episodeService.getAll();
+    }
+
+    @GetMapping("/{id}")
+    public EpisodeRs get(@PathVariable int id) {
+        return episodeService.get(id);
+    }
+
+    @GetMapping("/bySeason/{seasonId}")
+    public List<EpisodeRs> getBySeason(@PathVariable int seasonId) {
+        return episodeService.getBySeason(seasonId);
+    }
+
+    @PostMapping
+    public EpisodeRs create(@RequestBody @Valid EpisodeRq dto) {
+        return episodeService.create(dto);
+    }
+
+    @PutMapping("/{id}")
+    public EpisodeRs update(@PathVariable int id,
+                            @RequestBody @Valid EpisodeRq dto) {
+        return episodeService.update(id, dto);
+    }
+
+    @DeleteMapping("/{id}")
+    public EpisodeRs delete(@PathVariable int id) {
+        return episodeService.delete(id);
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\controller\GenreController.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.controller;
+
+import java.util.List;
+
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.validation.Valid;
+import ru.ulstu.backend.api.configuration.Constants;
+import ru.ulstu.backend.api.entity.request.GenreRq;
+import ru.ulstu.backend.api.entity.response.GenreRs;
+import ru.ulstu.backend.api.service.GenreService;
+
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+
+
+@RestController
+@RequestMapping(Constants.API_URL + GenreController.URL)
+public class GenreController {
+    public static final String URL = "/genre";
+    private final GenreService genreService;
+
+    public GenreController(GenreService genreService) {
+        this.genreService = genreService;
+    }
+
+    @GetMapping
+    public List<GenreRs> getAll() {
+        return genreService.getAll();
+    }
+
+    @GetMapping("/{id}")
+    public GenreRs get(@PathVariable int id) {
+        return genreService.get(id);
+    }
+
+    @PostMapping
+    public GenreRs create(@RequestBody @Valid GenreRq dto) {
+        return genreService.create(dto);
+    }
+
+    @PutMapping("/{id}")
+    public GenreRs update(@PathVariable int id, @RequestBody @Valid GenreRq dto) {
+        return genreService.update(id, dto);
+    }
+
+    @DeleteMapping("/{id}")
+    public GenreRs delete(@PathVariable int id) {
+        return genreService.delete(id);
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\controller\SeasonController.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.controller;
+
+import java.util.List;
+
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.validation.Valid;
+import ru.ulstu.backend.api.configuration.Constants;
+import ru.ulstu.backend.api.entity.request.SeasonRq;
+import ru.ulstu.backend.api.entity.response.SeasonRs;
+import ru.ulstu.backend.api.service.SeasonService;
+
+@RestController
+@RequestMapping(Constants.API_URL + SeasonController.URL)
+public class SeasonController {
+
+    public static final String URL = "/seasons";
+    private final SeasonService seasonService;
+
+    public SeasonController(SeasonService seasonService) {
+        this.seasonService = seasonService;
+    }
+
+    @GetMapping
+    public List<SeasonRs> getAll() {
+        return seasonService.getAll();
+    }
+
+    @GetMapping("/{id}")
+    public SeasonRs get(@PathVariable int id) {
+        return seasonService.get(id);
+    }
+
+    @GetMapping("/bySeries/{seriesId}")
+    public List<SeasonRs> getBySeries(@PathVariable int seriesId) {
+        return seasonService.getBySeries(seriesId);
+    }
+
+    @PostMapping
+    public SeasonRs create(@RequestBody @Valid SeasonRq dto) {
+        return seasonService.create(dto);
+    }
+
+    @PutMapping("/{id}")
+    public SeasonRs update(@PathVariable int id,
+                           @RequestBody @Valid SeasonRq dto) {
+        return seasonService.update(id, dto);
+    }
+
+    @DeleteMapping("/{id}")
+    public SeasonRs delete(@PathVariable int id) {
+        return seasonService.delete(id);
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\controller\SeriesController.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.controller;
+
+import java.util.List;
+
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.validation.Valid;
+import ru.ulstu.backend.api.configuration.Constants;
+import ru.ulstu.backend.api.entity.request.SeriesRq;
+import ru.ulstu.backend.api.entity.response.SeriesRs;
+import ru.ulstu.backend.api.repository.projection.SeriesCountByGenre;
+import ru.ulstu.backend.api.repository.projection.SeriesReport;
+import ru.ulstu.backend.api.service.SeriesService;
+
+import org.springframework.data.domain.Page;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+
+
+@RestController
+@RequestMapping(Constants.API_URL + SeriesController.URL)
+public class SeriesController {
+    public static final String URL = "/series";
+    private final SeriesService seriesService;
+
+    public SeriesController(SeriesService seriesService) {
+        this.seriesService = seriesService;
+    }
+
+    @GetMapping("/paged")
+    public Page<SeriesRs> getPaged(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) Integer genreId,
+            @RequestParam(required = false) Integer directorId
+    ) {
+        return seriesService.getPage(page, size, sort, genreId, directorId);
+    }
+
+    @GetMapping
+    public List<SeriesRs> getAll(
+            @RequestParam(required = false) Integer genreId,
+            @RequestParam(required = false) Integer directorId
+    ) {
+        return seriesService.getAll(genreId, directorId);
+    }
+
+    @GetMapping("/{id}")
+    public SeriesRs get(@PathVariable int id) {
+        return seriesService.get(id);
+    }
+
+    @PostMapping
+    public SeriesRs create(@RequestBody @Valid SeriesRq dto) {
+        return seriesService.create(dto);
+    }
+
+    @PutMapping("/{id}")
+    public SeriesRs update(@PathVariable int id, @RequestBody @Valid SeriesRq dto) {
+        return seriesService.update(id, dto);
+    }
+
+    @DeleteMapping("/{id}")
+    public SeriesRs delete(@PathVariable int id) {
+        return seriesService.delete(id);
+    }
+
+    @GetMapping("/byGenre")
+    public List<SeriesCountByGenre> seriesCountByGenre() {
+        return seriesService.getMoviesCountByGenre();
+    }
+
+    @GetMapping("/report")
+    public List<SeriesReport> moviesReport(@RequestParam String genre) {
+        return seriesService.getMovieReport(genre);
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\controller\SpaController.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.controller;
+
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+
+@Controller
+public class SpaController {
+    @GetMapping(value = "/{path:^(?!api|assets|images|swagger-ui|.*\\.[a-zA-Z0-9]{2,10}).*}/**")
+    public String forward(@PathVariable(required = false) String path) {
+        // Forward to index.html so that route is handled by client
+        return "forward:/index.html";
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\BaseEntity.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity;
+
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.MappedSuperclass;
+
+@MappedSuperclass
+public abstract class BaseEntity {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    protected Integer id;
+
+    protected BaseEntity() {
+    }
+
+    public Integer getId() {
+        return id;
+    }
+
+    public void setId(Integer id) {
+        this.id = id;
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\Director.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.OneToMany;
+
+@Entity
+public class Director extends BaseEntity {
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    @OneToMany(mappedBy = "director", cascade = CascadeType.REMOVE, orphanRemoval = true)
+    private List<Series> series = new ArrayList<>();
+
+    public Director() {
+        super();
+    }
+
+    public Director(String name) {
+        this();
+        this.name = name;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\Episode.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.ManyToOne;
+import jakarta.validation.constraints.Positive;
+
+@Entity
+public class Episode extends BaseEntity {
+    @Column(nullable = false)
+    @Positive
+    private int number;          // номер серии
+    @Column(nullable = false, length = 255)
+    private String title;
+    @Column(nullable = false)
+    @Positive
+    private int durationMin;
+
+    @ManyToOne(optional = false)
+    private Season season;
+
+    public Episode(@Positive int number, String title, @Positive int durationMin, Season season) {
+        this.number = number;
+        this.title = title;
+        this.durationMin = durationMin;
+        this.season = season;
+    }
+
+    public Episode() {
+        super();
+    }
+
+    public int getNumber() {
+        return number;
+    }
+
+    public void setNumber(int number) {
+        this.number = number;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public int getDurationMin() {
+        return durationMin;
+    }
+
+    public void setDurationMin(int durationMin) {
+        this.durationMin = durationMin;
+    }
+    
+    public Season getSeason() {
+        return season;
+    }
+
+    public void setSeason(Season season) {
+        this.season = season;
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\Genre.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.OneToMany;
+
+@Entity
+public class Genre extends BaseEntity {
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    @OneToMany(mappedBy = "genre", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Series> series = new ArrayList<>();
+
+    public Genre() {
+        super();
+    }
+
+    public Genre(String name) {
+        this();
+        this.name = name;
+    }
+
+    public String getName() {
+        return this.name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\Season.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity;
+
+import java.util.List;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.validation.constraints.Positive;
+
+@Entity
+public class Season extends BaseEntity {
+    @Column
+    @Positive
+    private int number;          // номер сезона
+    @Column(nullable = false, length = 255)
+    private String title;
+
+    @ManyToOne(optional = false)
+    private Series series;
+
+    @OneToMany(mappedBy = "season", cascade = CascadeType.REMOVE, orphanRemoval = true)
+    private List<Episode> episodes;
+
+    public Season() {
+        super();
+    }
+
+    public Season(@Positive int number, String title, Series series) {
+        this.number = number;
+        this.title = title;
+        this.series = series;
+    }
+
+    public int getNumber() {
+        return number;
+    }
+
+    public void setNumber(int number) {
+        this.number = number;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public Series getSeries() {
+        return series;
+    }
+
+    public void setSeries(Series series) {
+        this.series = series;
+    }
+
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\Series.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Lob;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+
+@Entity
+public class Series extends BaseEntity {
+    @Column(nullable = false, length = 255)
+    private String title;
+    @Column(length = 600)
+    private String description;
+    
+    @Lob
+    @Column(nullable = false)
+    private String image;
+
+    @ManyToOne
+    private Director director;
+    @ManyToOne
+    private Genre genre;
+
+    @OneToMany(mappedBy = "series", cascade = CascadeType.REMOVE, orphanRemoval = true)
+    private List<Season> seasons = new ArrayList<>();
+
+    public Series() {
+        super();
+    }
+
+    public Series(
+        String title, String desc, String image,
+        Director director, Genre genre
+        ) {
+            this();
+            this.title = title;
+            this.description = desc;
+            this.image = image;
+            this.director = director;
+            this.genre = genre;
+    }
+
+    public String getTitle() {
+        return this.title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String desc) {
+        this.description = desc;
+    }
+
+    public String getImage() {
+        return image;
+    }
+
+    public void setImage(String image) {
+        this.image = image;
+    }
+
+    public Director getDirector() {
+        return this.director;
+    }
+
+    public void setDirector(Director director) {
+        this.director = director;
+    }
+
+    public Genre getGenre() {
+        return this.genre;
+    }
+
+    public void setGenre(Genre genre) {
+        this.genre = genre;
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\request\DirectorRq.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity.request;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+public class DirectorRq {
+    @NotBlank
+    @Size(min = 1, max = 100)
+    private String name;
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\request\EpisodeRq.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity.request;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+
+public class EpisodeRq {
+    @Positive
+    private int number;
+    @NotBlank
+    private String title;
+    @Positive
+    private int durationMin;
+    @Positive
+    private int seasonId;
+
+    public int getNumber() {
+        return number;
+    }
+    public void setNumber(int number) {
+        this.number = number;
+    }
+    public String getTitle() {
+        return title;
+    }
+    public void setTitle(String title) {
+        this.title = title;
+    }
+    public int getDurationMin() {
+        return durationMin;
+    }
+    public void setDurationMin(int durationMin) {
+        this.durationMin = durationMin;
+    }
+    public int getSeasonId() {
+        return seasonId;
+    }
+    public void setSeasonId(int seasonId) {
+        this.seasonId = seasonId;
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\request\GenreRq.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity.request;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+public class GenreRq {
+    @NotBlank
+    @JsonProperty("name")
+    @Size(min = 1, max = 100)
+    private String name;
+
+    public GenreRq() { }
+    public GenreRq(String name) {
+        this.name = name;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\request\SeasonRq.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity.request;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+
+public class SeasonRq {
+    @Positive
+    private int number;
+    @NotBlank
+    private String title;
+    @NotNull
+    @Positive
+    private int seriesId;
+
+    public int getNumber() {
+        return number;
+    }
+    public void setNumber(int number) {
+        this.number = number;
+    }
+    public String getTitle() {
+        return title;
+    }
+    public void setTitle(String title) {
+        this.title = title;
+    }
+    public int getSeriesId() {
+        return seriesId;
+    }
+    public void setSeriesId(int seriesId) {
+        this.seriesId = seriesId;
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\request\SeriesRq.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity.request;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+public class SeriesRq {
+    @NotBlank
+    @Size(min = 1, max = 300)
+    private String title;
+    @Size(min = 1, max = 1000)
+    private String description;
+    @JsonProperty("img")
+    private String image;
+
+    @NotNull
+    @Positive
+    private int directorId;
+    @NotNull
+    @Positive
+    private int genreId;
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public String getImage() {
+        return image;
+    }
+
+    public void setImage(String image) {
+        this.image = image;
+    }
+
+    public int getDirectorId() {
+        return directorId;
+    }
+
+    public void setDirectorId(int directorId) {
+        this.directorId = directorId;
+    }
+
+    public int getGenreId() {
+        return genreId;
+    }
+
+    public void setGenreId(int genreId) {
+        this.genreId = genreId;
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\response\DirectorRs.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity.response;
+
+public class DirectorRs {
+    private int id;
+    private String name;
+
+    public int getId() {
+        return id;
+    }
+
+    public void setId(int id) {
+        this.id = id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\response\EpisodeRs.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity.response;
+
+public class EpisodeRs {
+    private int id;
+    private int number;
+    private String title;
+    private int durationMin;
+    private SeasonRs season;
+    
+    public SeasonRs getSeason() {
+        return season;
+    }
+    public void setSeason(SeasonRs season) {
+        this.season = season;
+    }
+    public int getId() {
+        return id;
+    }
+    public void setId(int id) {
+        this.id = id;
+    }
+    public int getNumber() {
+        return number;
+    }
+    public void setNumber(int number) {
+        this.number = number;
+    }
+    public String getTitle() {
+        return title;
+    }
+    public void setTitle(String title) {
+        this.title = title;
+    }
+    public int getDurationMin() {
+        return durationMin;
+    }
+    public void setDurationMin(int durationMin) {
+        this.durationMin = durationMin;
+    }
+
+
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\response\GenreRs.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity.response;
+
+public class GenreRs {
+    private int id;
+    private String name;
+
+    public int getId() {
+        return id;
+    }
+
+    public void setId(int id) {
+        this.id = id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\response\SeasonRs.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity.response;
+
+import java.util.List;
+
+
+public class SeasonRs {
+    private int id;
+    private int number;
+    private String title;
+    private SeriesRs series;
+
+    private List<EpisodeRs> episodes;
+
+    public List<EpisodeRs> getEpisodes() {
+        return episodes;
+    }
+    public void setEpisodes(List<EpisodeRs> episodes) {
+        this.episodes = episodes;
+    }
+    public int getId() {
+        return id;
+    }
+    public void setId(int id) {
+        this.id = id;
+    }
+    public int getNumber() {
+        return number;
+    }
+    public void setNumber(int number) {
+        this.number = number;
+    }
+    public String getTitle() {
+        return title;
+    }
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public SeriesRs getSeries() {
+        return series;
+    }
+    public void setSeries(SeriesRs series) {
+        this.series = series;
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\entity\response\SeriesRs.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.entity.response;
+
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+public class SeriesRs {
+    private int id;
+    private String title;
+    private String description;
+    @JsonProperty("img")
+    private String image;
+
+    private DirectorRs director;
+    private GenreRs genre;
+    private List<SeasonRs> seasons;
+
+    public List<SeasonRs> getSeasons() {
+        return seasons;
+    }
+
+    public void setSeasons(List<SeasonRs> seasons) {
+        this.seasons = seasons;
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    public void setId(int id) {
+        this.id = id;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public String getImage() {
+        return image;
+    }
+
+    public void setImage(String image) {
+        this.image = image;
+    }
+
+    public DirectorRs getDirector() {
+        return director;
+    }
+
+    public void setDirector(DirectorRs director) {
+        this.director = director;
+    }
+
+    public GenreRs getGenre() {
+        return genre;
+    }
+
+    public void setGenre(GenreRs genre) {
+        this.genre = genre;
+    }
+}
+
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\exception\NotFoundException.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.exception;
+
+public class NotFoundException extends RuntimeException {
+    public <T> NotFoundException(Class<T> myClass, int id) {
+        super(String.format("%s with id %s is not found", myClass.getSimpleName(), id));
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\mapper\DirectorMapper.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.mapper;
+
+import java.util.List;
+import java.util.stream.StreamSupport;
+
+import org.springframework.stereotype.Component;
+
+import ru.ulstu.backend.api.entity.Director;
+import ru.ulstu.backend.api.entity.request.DirectorRq;
+import ru.ulstu.backend.api.entity.response.DirectorRs;
+
+@Component
+public class DirectorMapper {
+
+    public DirectorRq toRqDto(String name) {
+        final DirectorRq dto = new DirectorRq();
+        dto.setName(name);
+        return dto;
+    }
+
+    public DirectorRs toRsDto(Director entity) {
+        final DirectorRs dto = new DirectorRs();
+        dto.setId(entity.getId());
+        dto.setName(entity.getName());
+        return dto;
+    }
+
+    public List<DirectorRs> toRsListDto(Iterable<Director> entities) {
+        return StreamSupport.stream(entities.spliterator(), false)
+                .map(this::toRsDto)
+                .toList();
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\mapper\EpisodeMapper.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.mapper;
+
+import java.util.List;
+
+import org.springframework.stereotype.Component;
+
+import ru.ulstu.backend.api.entity.Episode;
+import ru.ulstu.backend.api.entity.request.EpisodeRq;
+import ru.ulstu.backend.api.entity.response.EpisodeRs;
+
+@Component
+public class EpisodeMapper {
+    private final SeasonMapper seasonMapper;
+    public EpisodeMapper(SeasonMapper seasonMapper) {
+        this.seasonMapper = seasonMapper;
+    }
+    public EpisodeRs toRsDto(Episode entity) {
+        final EpisodeRs dto = new EpisodeRs();
+        dto.setId(entity.getId());
+        dto.setNumber(entity.getNumber());
+        dto.setTitle(entity.getTitle());
+        dto.setDurationMin(entity.getDurationMin());
+        dto.setSeason(seasonMapper.toRsDto(entity.getSeason()));
+        return dto;
+    }
+
+    public EpisodeRq toRqDto(int number, String title, int durationMin, int seasonId) {
+        final EpisodeRq dto = new EpisodeRq();
+        dto.setNumber(number);
+        dto.setTitle(title);
+        dto.setDurationMin(durationMin);
+        dto.setSeasonId(seasonId);
+        return dto;
+    }
+
+    public List<EpisodeRs> toRsListDto(Iterable<Episode> entities) {
+        return ((List<Episode>) entities).stream()
+                .map(this::toRsDto)
+                .toList();
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\mapper\GenreMapper.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.mapper;
+
+import java.util.List;
+import java.util.stream.StreamSupport;
+
+import org.springframework.stereotype.Component;
+
+import ru.ulstu.backend.api.entity.Genre;
+import ru.ulstu.backend.api.entity.request.GenreRq;
+import ru.ulstu.backend.api.entity.response.GenreRs;
+
+@Component
+public class GenreMapper {
+
+    public GenreRq toRqDto(String name) {
+        final GenreRq dto = new GenreRq();
+        dto.setName(name);
+        return dto;
+    }
+
+    public GenreRs toRsDto(Genre entity) {
+        final GenreRs dto = new GenreRs();
+        dto.setId(entity.getId());
+        dto.setName(entity.getName());
+        return dto;
+    }
+
+    public List<GenreRs> toRsListDto(Iterable<Genre> entities) {
+        return StreamSupport.stream(entities.spliterator(), false)
+                .map(this::toRsDto)
+                .toList();
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\mapper\SeasonMapper.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.mapper;
+
+import java.util.List;
+
+import org.springframework.stereotype.Component;
+
+import ru.ulstu.backend.api.entity.Season;
+import ru.ulstu.backend.api.entity.request.SeasonRq;
+import ru.ulstu.backend.api.entity.response.SeasonRs;
+
+@Component
+public class SeasonMapper {
+    private final SeriesMapper seriesMapper;
+    public SeasonMapper(SeriesMapper seriesMapper) {
+        this.seriesMapper = seriesMapper;
+    }
+
+    public SeasonRq toRqDto(int number, String title, int seriesId) {
+        final SeasonRq dto = new SeasonRq();
+        dto.setNumber(number);
+        dto.setTitle(title);
+        dto.setSeriesId(seriesId);
+        return dto;
+    }
+
+    public SeasonRs toRsDto(Season entity) {
+        final SeasonRs dto = new SeasonRs();
+        dto.setId(entity.getId());
+        dto.setNumber(entity.getNumber());
+        dto.setTitle(entity.getTitle());
+        dto.setSeries(seriesMapper.toRsDto(entity.getSeries()));
+        return dto;
+    }
+
+    public List<SeasonRs> toRsListDto(Iterable<Season> entities) {
+        return ((List<Season>) entities).stream()
+                .map(this::toRsDto)
+                .toList();
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\mapper\SeriesMapper.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.mapper;
+
+import java.util.List;
+import java.util.stream.StreamSupport;
+
+import org.springframework.stereotype.Component;
+
+import ru.ulstu.backend.api.entity.Series;
+import ru.ulstu.backend.api.entity.request.SeriesRq;
+import ru.ulstu.backend.api.entity.response.SeriesRs;
+
+@Component
+public class SeriesMapper {
+    private final DirectorMapper directorMapper;
+    private final GenreMapper genreMapper;
+
+    public SeriesMapper(DirectorMapper directorMapper, GenreMapper genreMapper) {
+        this.directorMapper = directorMapper;
+        this.genreMapper = genreMapper;
+    }
+
+    public SeriesRq toRqDto(String title, String description, String image, int directorId, int genreId) {
+        final SeriesRq dto = new SeriesRq();
+        dto.setTitle(title);
+        dto.setDescription(description);
+        dto.setImage(image);
+        dto.setDirectorId(directorId);
+        dto.setGenreId(genreId);
+        return dto;
+    }
+
+    public SeriesRs toRsDto(Series entity) {
+        final SeriesRs dto = new SeriesRs();
+        dto.setId(entity.getId());
+        dto.setTitle(entity.getTitle());
+        dto.setDescription(entity.getDescription());
+        dto.setImage(entity.getImage());
+        dto.setDirector(directorMapper.toRsDto(entity.getDirector()));
+        dto.setGenre(genreMapper.toRsDto(entity.getGenre()));
+        return dto;
+    }
+
+    public List<SeriesRs> toRsListDto(Iterable<Series> entities) {
+        return StreamSupport.stream(entities.spliterator(), false)
+                .map(this::toRsDto)
+                .toList();
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\repository\DirectorRepository.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import ru.ulstu.backend.api.entity.Director;
+
+@Repository
+public interface DirectorRepository extends JpaRepository<Director, Integer> {
+
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\repository\EpisodeRepository.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.repository;
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.stereotype.Repository;
+
+import ru.ulstu.backend.api.entity.Episode;
+
+@Repository
+public interface EpisodeRepository extends JpaRepository<Episode, Integer> {
+    @Query("""
+        SELECT s.episodes
+        FROM Season s
+        WHERE s.id = :seasonId
+    """)
+    List<Episode> findBySeasonId(int seasonId);
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\repository\GenreRepository.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import ru.ulstu.backend.api.entity.Genre;
+
+@Repository
+public interface GenreRepository extends JpaRepository<Genre, Integer> {
+    
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\repository\SeasonRepository.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.repository;
+
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.stereotype.Repository;
+
+import ru.ulstu.backend.api.entity.Season;
+
+@Repository
+public interface SeasonRepository extends JpaRepository<Season, Integer> {
+    @Query("""
+        SELECT m.seasons
+        FROM Series m
+        WHERE m.id = :seriesId
+    """)
+    List<Season> findBySeriesId(int seriesId);
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\repository\SeriesRepository.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.repository;
+
+import java.util.List;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import ru.ulstu.backend.api.entity.Series;
+import ru.ulstu.backend.api.repository.projection.SeriesCountByGenre;
+import ru.ulstu.backend.api.repository.projection.SeriesReport;
+
+@Repository
+public interface SeriesRepository extends JpaRepository<Series, Integer>, JpaSpecificationExecutor<Series> {
+
+    Page<Series> findAll(Pageable pageable);
+
+    @Query("""
+        SELECT m.genre.name AS genre, COUNT(m) AS count
+        FROM Series m
+        GROUP BY m.genre.name
+        ORDER BY COUNT(m) DESC
+    """)
+    List<SeriesCountByGenre> countMoviesGroupedByGenre();
+
+    @Query("""
+        SELECT m.id AS id,
+            m.title AS title,
+            m.director.name AS directorName,
+            m.genre.name AS genreName
+        FROM Series m
+        WHERE (:genreName IS NULL OR lower(m.genre.name) = lower(:genreName))
+        ORDER BY m.title
+    """)
+    List<SeriesReport> findMovieReport(@Param("genreName") String genreName);
+
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\repository\projection\SeriesCountByGenre.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.repository.projection;
+
+public interface SeriesCountByGenre {
+    String getGenre();
+    Long getCount();
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\repository\projection\SeriesReport.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.repository.projection;
+
+public interface SeriesReport {
+    Integer getId();
+    String getTitle();
+    String getDirectorName();
+    String getGenreName();
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\repository\specification\SeriesSpecification.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.repository.specification;
+
+import org.springframework.data.jpa.domain.Specification;
+
+import ru.ulstu.backend.api.entity.Series;
+
+public class SeriesSpecification {
+    public static Specification<Series> hasGenre(Integer genreId) {
+        return (root, query, cb) ->
+                genreId == null
+                        ? null
+                        : cb.equal(root.get("genre").get("id"), genreId);
+    }
+
+    public static Specification<Series> hasDirector(Integer directorId) {
+        return (root, query, cb) ->
+                directorId == null
+                        ? null
+                        : cb.equal(root.get("director").get("id"), directorId);
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\service\DirectorService.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.service;
+
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import ru.ulstu.backend.api.entity.Director;
+import ru.ulstu.backend.api.entity.request.DirectorRq;
+import ru.ulstu.backend.api.entity.response.DirectorRs;
+import ru.ulstu.backend.api.exception.NotFoundException;
+import ru.ulstu.backend.api.mapper.DirectorMapper;
+import ru.ulstu.backend.api.repository.DirectorRepository;
+
+@Service
+public class DirectorService {
+    private final DirectorRepository repository;
+    private final DirectorMapper mapper;
+
+    public DirectorService(DirectorRepository repository, DirectorMapper mapper) {
+        this.repository = repository;
+        this.mapper = mapper;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Director getEntity(int id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new NotFoundException(Director.class, id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<DirectorRs> getAll() {
+        return mapper.toRsListDto(repository.findAll());
+    }
+
+    @Transactional(readOnly = true)
+    public DirectorRs get(int id) {
+        return mapper.toRsDto(getEntity(id));
+    }
+
+    @Transactional
+    public DirectorRs create(DirectorRq dto) {
+        Director entity = new Director(dto.getName());
+        entity = repository.save(entity);
+        return mapper.toRsDto(entity);
+    }
+
+    @Transactional
+    public DirectorRs update(int id, DirectorRq dto) {
+        Director entity = getEntity(id);
+        entity.setName(dto.getName());
+        entity = repository.save(entity);
+        return mapper.toRsDto(entity);
+    }
+
+    @Transactional
+    public DirectorRs delete(int id) {
+        Director entity = getEntity(id);
+        repository.delete(entity);
+        return mapper.toRsDto(entity);
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\service\EpisodeService.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.service;
+
+import java.util.Comparator;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import ru.ulstu.backend.api.entity.Episode;
+import ru.ulstu.backend.api.entity.Season;
+import ru.ulstu.backend.api.entity.request.EpisodeRq;
+import ru.ulstu.backend.api.entity.response.EpisodeRs;
+import ru.ulstu.backend.api.exception.NotFoundException;
+import ru.ulstu.backend.api.mapper.EpisodeMapper;
+import ru.ulstu.backend.api.repository.EpisodeRepository;
+
+@Service
+public class EpisodeService {
+    private final EpisodeRepository repository;
+    private final SeasonService seasonService;
+    private final EpisodeMapper mapper;
+
+    public EpisodeService(EpisodeRepository repository,
+                          SeasonService seasonService,
+                          EpisodeMapper mapper) {
+        this.repository = repository;
+        this.seasonService = seasonService;
+        this.mapper = mapper;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Episode getEntity(int id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new NotFoundException(Episode.class, id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<EpisodeRs> getAll() {
+        return mapper.toRsListDto(repository.findAll());
+    }
+
+    @Transactional(readOnly = true)
+    public EpisodeRs get(int id) {
+        return mapper.toRsDto(getEntity(id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<EpisodeRs> getBySeason(int seasonId) {
+        return mapper.toRsListDto(repository.findBySeasonId(seasonId))
+        .stream().sorted(Comparator.comparingInt(EpisodeRs::getNumber)).toList();
+
+    }
+
+    @Transactional
+    public EpisodeRs create(EpisodeRq dto) {
+        Season season = seasonService.getEntity(dto.getSeasonId());
+
+        Episode episode = new Episode(
+                dto.getNumber(),
+                dto.getTitle(),
+                dto.getDurationMin(),
+                season
+        );
+
+        episode = repository.save(episode);
+        return mapper.toRsDto(episode);
+    }
+
+    @Transactional
+    public EpisodeRs update(int id, EpisodeRq dto) {
+        Episode episode = getEntity(id);
+        episode.setNumber(dto.getNumber());
+        episode.setTitle(dto.getTitle());
+        episode.setDurationMin(dto.getDurationMin());
+
+        episode = repository.save(episode);
+        return mapper.toRsDto(episode);
+    }
+
+    @Transactional
+    public EpisodeRs delete(int id) {
+        Episode episode = getEntity(id);
+        repository.delete(episode);
+        return mapper.toRsDto(episode);
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\service\GenreService.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.service;
+
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import ru.ulstu.backend.api.entity.Genre;
+import ru.ulstu.backend.api.entity.request.GenreRq;
+import ru.ulstu.backend.api.entity.response.GenreRs;
+import ru.ulstu.backend.api.exception.NotFoundException;
+import ru.ulstu.backend.api.mapper.GenreMapper;
+import ru.ulstu.backend.api.repository.GenreRepository;
+
+@Service
+public class GenreService {
+    private final GenreRepository repository;
+    private final GenreMapper mapper;
+
+    public GenreService(GenreRepository repository, GenreMapper mapper) {
+        this.repository = repository;
+        this.mapper = mapper;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Genre getEntity(int id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new NotFoundException(Genre.class, id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<GenreRs> getAll() {
+        return mapper.toRsListDto(repository.findAll());
+    }
+
+    @Transactional(readOnly = true)
+    public GenreRs get(int id) {
+        return mapper.toRsDto(getEntity(id));
+    }
+
+    @Transactional
+    public GenreRs create(GenreRq dto) {
+        Genre entity = new Genre(dto.getName());
+        entity = repository.save(entity);
+        return mapper.toRsDto(entity);
+    }
+
+    @Transactional
+    public GenreRs update(int id, GenreRq dto) {
+        Genre entity = getEntity(id);
+        entity.setName(dto.getName());
+        entity = repository.save(entity);
+        return mapper.toRsDto(entity);
+    }
+
+    @Transactional
+    public GenreRs delete(int id) {
+        Genre entity = getEntity(id);
+        repository.delete(entity);
+        return mapper.toRsDto(entity);
+    }
+}
+
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\service\SeasonService.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.service;
+
+import java.util.Comparator;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import ru.ulstu.backend.api.entity.Season;
+import ru.ulstu.backend.api.entity.Series;
+import ru.ulstu.backend.api.entity.request.SeasonRq;
+import ru.ulstu.backend.api.entity.response.SeasonRs;
+import ru.ulstu.backend.api.exception.NotFoundException;
+import ru.ulstu.backend.api.mapper.SeasonMapper;
+import ru.ulstu.backend.api.repository.SeasonRepository;
+
+@Service
+public class SeasonService {
+
+    private final SeasonRepository repository;
+    private final SeriesService seriesService;
+    private final SeasonMapper mapper;
+
+    public SeasonService(SeasonRepository repository,
+                         SeriesService seriesService,
+                         SeasonMapper mapper) {
+        this.repository = repository;
+        this.seriesService = seriesService;
+        this.mapper = mapper;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Season getEntity(int id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new NotFoundException(Season.class, id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<SeasonRs> getAll() {
+        return mapper.toRsListDto(repository.findAll());
+    }
+
+    @Transactional(readOnly = true)
+    public SeasonRs get(int id) {
+        return mapper.toRsDto(getEntity(id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<SeasonRs> getBySeries(int seriesId) {
+        return mapper.toRsListDto(repository.findBySeriesId(seriesId))
+        .stream().sorted(Comparator.comparingInt(SeasonRs::getNumber)).toList();
+    }
+
+    @Transactional
+    public SeasonRs create(SeasonRq dto) {
+        Series series = seriesService.getEntity(dto.getSeriesId());
+
+        Season season = new Season(
+                dto.getNumber(),
+                dto.getTitle(),
+                series
+        );
+
+        season = repository.save(season);
+        return mapper.toRsDto(season);
+    }
+
+    @Transactional
+    public SeasonRs update(int id, SeasonRq dto) {
+        Season season = getEntity(id);
+        season.setNumber(dto.getNumber());
+        season.setTitle(dto.getTitle());
+
+        season = repository.save(season);
+        return mapper.toRsDto(season);
+    }
+
+    @Transactional
+    public SeasonRs delete(int id) {
+        Season season = getEntity(id);
+        repository.delete(season);
+        return mapper.toRsDto(season);
+    }
+}
+
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\main\java\ru\ulstu\backend\api\service\SeriesService.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend.api.service;
+
+import java.util.List;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import ru.ulstu.backend.api.entity.Director;
+import ru.ulstu.backend.api.entity.Genre;
+import ru.ulstu.backend.api.entity.Series;
+import ru.ulstu.backend.api.entity.request.SeriesRq;
+import ru.ulstu.backend.api.entity.response.SeriesRs;
+import ru.ulstu.backend.api.exception.NotFoundException;
+import ru.ulstu.backend.api.mapper.SeriesMapper;
+import ru.ulstu.backend.api.repository.SeriesRepository;
+import ru.ulstu.backend.api.repository.projection.SeriesCountByGenre;
+import ru.ulstu.backend.api.repository.projection.SeriesReport;
+import ru.ulstu.backend.api.repository.specification.SeriesSpecification;
+
+@Service
+public class SeriesService {
+    private final SeriesRepository repository;
+    private final DirectorService directorService;
+    private final GenreService genreService;
+    private final SeriesMapper mapper;
+
+    public SeriesService(SeriesRepository repository,
+                        DirectorService directorService,
+                        GenreService genreService,
+                        SeriesMapper mapper) {
+        this.repository = repository;
+        this.directorService = directorService;
+        this.genreService = genreService;
+        this.mapper = mapper;
+    }
+
+    @Transactional(readOnly = true)
+        public Page<SeriesRs> getPage(
+                int page,
+                int size,
+                String sort,
+                Integer genreId,
+                Integer directorId
+        ) {
+            // сортировка
+            Sort sortObj = Sort.by("id"); // default
+            if (sort != null && !sort.isEmpty()) {
+                String[] parts = sort.split(",");
+                sortObj = Sort.by(Sort.Direction.fromString(parts[1]), parts[0]);
+            }
+
+            Pageable pageable = PageRequest.of(page, size, sortObj);
+
+            // фильтры
+            Specification<Series> spec = Specification.unrestricted();
+            spec = spec.and(SeriesSpecification.hasGenre(genreId));
+            spec = spec.and(SeriesSpecification.hasDirector(directorId));
+
+            return repository
+                    .findAll(spec, pageable)
+                    .map(mapper::toRsDto);
+        }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Series getEntity(int id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new NotFoundException(Series.class, id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<SeriesRs> getAll(Integer genreId, Integer directorId) {
+    Specification<Series> spec = Specification.unrestricted();
+
+    spec = spec.and(SeriesSpecification.hasGenre(genreId));
+    spec = spec.and(SeriesSpecification.hasDirector(directorId));
+
+    return repository.findAll(spec).stream()
+            .map(mapper::toRsDto)
+            .toList();
+}
+
+    @Transactional(readOnly = true)
+    public SeriesRs get(int id) {
+        return mapper.toRsDto(getEntity(id));
+    }
+
+    @Transactional
+    public SeriesRs create(SeriesRq dto) {
+        final Director director = directorService.getEntity(dto.getDirectorId());
+        final Genre genre = genreService.getEntity(dto.getGenreId());
+
+        Series entity = new Series(
+                dto.getTitle(),
+                dto.getDescription(),
+                dto.getImage(),
+                director,
+                genre
+        );
+
+        entity = repository.save(entity);
+        return mapper.toRsDto(entity);
+    }
+
+    @Transactional
+    public SeriesRs update(int id, SeriesRq dto) {
+        Series entity = getEntity(id);
+        entity.setTitle(dto.getTitle());
+        entity.setDescription(dto.getDescription());
+        entity.setImage(dto.getImage());
+        entity.setDirector(directorService.getEntity(dto.getDirectorId()));
+        entity.setGenre(genreService.getEntity(dto.getGenreId()));
+
+        entity = repository.save(entity);
+        return mapper.toRsDto(entity);
+    }
+
+    @Transactional
+    public SeriesRs delete(int id) {
+        Series entity = getEntity(id);
+        repository.delete(entity);
+        return mapper.toRsDto(entity);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SeriesCountByGenre> getMoviesCountByGenre() {
+        return repository.countMoviesGroupedByGenre();
+    }
+
+    @Transactional(readOnly = true)
+    public List<SeriesReport> getMovieReport(String genreName) {
+        return repository.findMovieReport(genreName);
+    }
+
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\test\java\ru\ulstu\backend\BackendApplicationTests.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+
+@SpringBootTest
+class BackendApplicationTests {
+
+	@Test
+	void contextLoads() {
+	}
+
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\test\java\ru\ulstu\backend\DirectorServiceTests.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import ru.ulstu.backend.api.entity.response.DirectorRs;
+import ru.ulstu.backend.api.exception.NotFoundException;
+import ru.ulstu.backend.api.mapper.DirectorMapper;
+import ru.ulstu.backend.api.service.DirectorService;
+
+@SpringBootTest
+@TestMethodOrder(OrderAnnotation.class)
+public class DirectorServiceTests {
+    @Autowired
+    private DirectorService service;
+    @Autowired
+    private DirectorMapper mapper;
+
+    @Test
+    void getTest() {
+        Assertions.assertThrows(NotFoundException.class, () -> service.get(0));
+    }
+
+    @Test
+    @Order(1)
+    void createTest() {
+        service.create(mapper.toRqDto("Ridley"));
+        service.create(mapper.toRqDto("Nolan"));
+        final DirectorRs last = service.create(mapper.toRqDto("Balabanov"));
+
+        Assertions.assertEquals(3, service.getAll().size());
+
+        final DirectorRs cmpEntity = service.get(3);
+        Assertions.assertEquals(last.getId(), cmpEntity.getId());
+        Assertions.assertEquals(last.getName(), cmpEntity.getName());
+    }
+
+    @Test
+    @Order(2)
+    void updateTest() {
+        final String test = "TEST";
+        final DirectorRs entity = service.get(3);
+        final String oldName = entity.getName();
+        final DirectorRs newEntity = service.update(3, mapper.toRqDto(test));
+
+        Assertions.assertEquals(3, service.getAll().size());
+        Assertions.assertEquals(test, newEntity.getName());
+        Assertions.assertNotEquals(oldName, newEntity.getName());
+
+        final DirectorRs cmpEntity = service.get(3);
+        Assertions.assertEquals(newEntity.getId(), cmpEntity.getId());
+        Assertions.assertEquals(newEntity.getName(), cmpEntity.getName());
+    }
+
+    @Test
+    @Order(3)
+    void deleteTest() {
+        service.delete(3);
+        Assertions.assertEquals(2, service.getAll().size());
+
+        final DirectorRs last = service.get(2);
+        Assertions.assertEquals(2, last.getId());
+
+        final DirectorRs newEntity = service.create(mapper.toRqDto("Bay"));
+        Assertions.assertEquals(3, service.getAll().size());
+        Assertions.assertEquals(4, newEntity.getId());
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\test\java\ru\ulstu\backend\GenreServiceTests.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import ru.ulstu.backend.api.entity.response.GenreRs;
+import ru.ulstu.backend.api.exception.NotFoundException;
+import ru.ulstu.backend.api.mapper.GenreMapper;
+import ru.ulstu.backend.api.service.GenreService;
+
+@SpringBootTest
+@TestMethodOrder(OrderAnnotation.class)
+public class GenreServiceTests {
+    @Autowired
+    private GenreService service;
+    @Autowired
+    private GenreMapper mapper;
+
+    @Test
+    void getTest() {
+        Assertions.assertThrows(NotFoundException.class, () -> service.get(0));
+    }
+
+    @Test
+    @Order(1)
+    void createTest() {
+        service.create(mapper.toRqDto("Drama"));
+        service.create(mapper.toRqDto("Action"));
+        final GenreRs last = service.create(mapper.toRqDto("Thriller"));
+
+        Assertions.assertEquals(3, service.getAll().size());
+
+        final GenreRs cmpEntity = service.get(3);
+        Assertions.assertEquals(last.getId(), cmpEntity.getId());
+        Assertions.assertEquals(last.getName(), cmpEntity.getName());
+    }
+
+    @Test
+    @Order(2)
+    void updateTest() {
+        final String test = "TEST";
+        final GenreRs entity = service.get(3);
+        final String oldName = entity.getName();
+        final GenreRs newEntity = service.update(3, mapper.toRqDto(test));
+
+        Assertions.assertEquals(3, service.getAll().size());
+        Assertions.assertEquals(test, newEntity.getName());
+        Assertions.assertNotEquals(oldName, newEntity.getName());
+
+        final GenreRs cmpEntity = service.get(3);
+        Assertions.assertEquals(newEntity.getId(), cmpEntity.getId());
+        Assertions.assertEquals(newEntity.getName(), cmpEntity.getName());
+    }
+
+    @Test
+    @Order(3)
+    void deleteTest() {
+        service.delete(3);
+        Assertions.assertEquals(2, service.getAll().size());
+
+        final GenreRs last = service.get(2);
+        Assertions.assertEquals(2, last.getId());
+
+        final GenreRs newEntity = service.create(mapper.toRqDto("Bay"));
+        Assertions.assertEquals(3, service.getAll().size());
+        Assertions.assertEquals(4, newEntity.getId());
+    }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./src\test\java\ru\ulstu\backend\MovieServiceTests.java
+--------------------------------------------------------------------------------
+package ru.ulstu.backend;
+
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import ru.ulstu.backend.api.entity.request.SeriesRq;
+import ru.ulstu.backend.api.entity.response.SeriesRs;
+import ru.ulstu.backend.api.entity.response.GenreRs;
+import ru.ulstu.backend.api.entity.response.DirectorRs;
+import ru.ulstu.backend.api.exception.NotFoundException;
+import ru.ulstu.backend.api.mapper.SeriesMapper;
+import ru.ulstu.backend.api.mapper.DirectorMapper;
+import ru.ulstu.backend.api.mapper.GenreMapper;
+import ru.ulstu.backend.api.service.SeriesService;
+import ru.ulstu.backend.api.service.GenreService;
+import ru.ulstu.backend.api.service.DirectorService;
+
+@SpringBootTest
+@TestMethodOrder(OrderAnnotation.class)
+public class MovieServiceTests {
+
+    @Autowired
+    private SeriesService movieService;
+    @Autowired
+    private GenreService genreService;
+    @Autowired
+    private DirectorService directorService;
+    @Autowired
+    private SeriesMapper movieMapper;
+    @Autowired
+    private GenreMapper genreMapper;
+    @Autowired
+    private DirectorMapper directorMapper;
+
+    private static int genreId;
+    private static int directorId;
+
+    @Test
+    @Order(1)
+    void prepareDependencies() {
+        GenreRs genre = genreService.create(genreMapper.toRqDto("Drama"));
+        DirectorRs director = directorService.create(directorMapper.toRqDto("Balabanov"));
+
+        genreId = genre.getId();
+        directorId = director.getId();
+
+        Assertions.assertTrue(genreId > 0);
+        Assertions.assertTrue(directorId > 0);
+    }
+
+    @Test
+    @Order(2)
+    void getNotFoundTest() {
+        Assertions.assertThrows(NotFoundException.class, () -> movieService.get(999));
+    }
+
+    @Test
+    @Order(3)
+    void createTest() {
+        SeriesRq rq = movieMapper.toRqDto("Brat", "test", "img", directorId, genreId);
+
+        SeriesRs created = movieService.create(rq);
+        Assertions.assertEquals("Brat", created.getTitle());
+        Assertions.assertEquals("Balabanov", created.getDirector().getName());
+        Assertions.assertEquals("Drama", created.getGenre().getName());
+        Assertions.assertEquals(1, movieService.getAll().size());
+    }
+
+    @Test
+    @Order(4)
+    void updateTest() {
+        SeriesRq rq = movieMapper.toRqDto("Brat 2", "Continuation", "img", directorId, genreId);
+
+        SeriesRs updated = movieService.update(1, rq);
+
+        Assertions.assertEquals("Brat 2", updated.getTitle());
+        Assertions.assertEquals("Continuation", updated.getDescription());
+        Assertions.assertEquals(1, movieService.getAll().size());
+
+        SeriesRs fetched = movieService.get(1);
+        Assertions.assertEquals(updated.getId(), fetched.getId());
+        Assertions.assertEquals(updated.getTitle(), fetched.getTitle());
+    }
+
+    @Test
+    @Order(5)
+    void deleteTest() {
+        movieService.delete(1);
+        Assertions.assertEquals(0, movieService.getAll().size());
+
+        SeriesRq rq = movieMapper.toRqDto("Interstellar", "space", "img", directorId, genreId);
+
+        SeriesRs created = movieService.create(rq);
+        Assertions.assertEquals(1, movieService.getAll().size());
+        Assertions.assertTrue(created.getId() > 1);
+    }
+}
+
+
+================================================================================
+PROJECT: frontend
+SRC: ./front/src
+================================================================================
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\App.jsx
+--------------------------------------------------------------------------------
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import Navbar from './components/navbar.jsx';
+import Footer from './components/footer.jsx';
+
+import HomePage from './pages/HomePage.jsx';
+import SeriesPage from './pages/SeriesPage.jsx';
+import SeriesDetailsPage from './pages/SeriesDetailsPage.jsx';
+import SeasonDetailsPage from './pages/SeasonDetailsPage.jsx';
+
+import LibraryPage from './pages/LibraryPage.jsx';
+import FormPage from './pages/FormPage.jsx';
+import AboutPage from './pages/AboutPage.jsx';
+import GenresPage from './pages/GenresPage.jsx';
+import DirectorsPage from './pages/DirectorsPage.jsx';
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Navbar />
+
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+
+        <Route path="/series" element={<SeriesPage />} />
+        <Route path="/series/:id" element={<SeriesDetailsPage />} />
+        <Route path="/seasons/:id" element={<SeasonDetailsPage />} />
+
+        <Route path="/library" element={<LibraryPage />} />
+        <Route path="/form" element={<FormPage />} />
+        <Route path="/form/:id" element={<FormPage />} />
+
+        <Route path="/genres" element={<GenresPage />} />
+        <Route path="/directors" element={<DirectorsPage />} />
+
+        <Route path="/about" element={<AboutPage />} />
+      </Routes>
+
+      <Footer />
+    </BrowserRouter>
+  );
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\api\directors.js
+--------------------------------------------------------------------------------
+const BASE = "/api/1.0/director";
+export const fetchDirectors = () => fetch(`${BASE}`).then((r) => r.json());
+export const fetchDirector = (id) =>
+  fetch(`${BASE}/${id}`).then((r) => r.json());
+export const createDirector = (m) =>
+  fetch(BASE, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(m),
+  }).then((r) => r.json());
+export const updateDirector = (id, m) =>
+  fetch(`${BASE}/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(m),
+  }).then((r) => r.json());
+export const deleteDirector = (id) =>
+  fetch(`${BASE}/${id}`, { method: "DELETE" });
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\api\episodes.js
+--------------------------------------------------------------------------------
+const BASE = "/api/1.0/episodes";
+
+export const fetchAllEpisodes = () => fetch(`${BASE}`).then((r) => r.json());
+
+export const fetchEpisodesBySeason = (seasonId) =>
+  fetch(`${BASE}/bySeason/${seasonId}`).then((r) => r.json());
+
+export const fetchEpisode = (id) =>
+  fetch(`${BASE}/${id}`).then((r) => r.json());
+
+export async function fetchEpisodesPaged(page = 0, size = 10) {
+  const response = await fetch(`${BASE}/paged?page=${page}&size=${size}`);
+  if (!response.ok) throw new Error("Ошибка загрузки серий");
+  return response.json();
+}
+
+export const createEpisode = (e) =>
+  fetch(`${BASE}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(e),
+  }).then((r) => r.json());
+
+export const updateEpisode = (id, e) =>
+  fetch(`${BASE}/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(e),
+  }).then((r) => r.json());
+
+export const deleteEpisode = (id) =>
+  fetch(`${BASE}/${id}`, { method: "DELETE" });
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\api\genres.js
+--------------------------------------------------------------------------------
+const BASE = "/api/1.0/genre";
+export const fetchGenres = () => fetch(`${BASE}`).then((r) => r.json());
+export const fetchGenre = (id) => fetch(`${BASE}/${id}`).then((r) => r.json());
+export const createGenre = (m) =>
+  fetch(BASE, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(m),
+  }).then((r) => r.json());
+export const updateGenre = (id, m) =>
+  fetch(`${BASE}/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(m),
+  }).then((r) => r.json());
+export const deleteGenre = (id) => fetch(`${BASE}/${id}`, { method: "DELETE" });
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\api\seasons.js
+--------------------------------------------------------------------------------
+const BASE = "/api/1.0/seasons";
+
+export const fetchAllSeasons = () => fetch(`${BASE}`).then((r) => r.json());
+
+export const fetchSeasonsBySeries = (seriesId) =>
+  fetch(`${BASE}/bySeries/${seriesId}`).then((r) => r.json());
+
+export const fetchSeason = (id) => fetch(`${BASE}/${id}`).then((r) => r.json());
+
+// export async function fetchSeasonsPaged(page = 0, size = 10) {
+//   const response = await fetch(`${BASE}/paged?page=${page}&size=${size}`);
+//   if (!response.ok) throw new Error("Ошибка загрузки сезонов");
+//   return response.json();
+// }
+
+export const createSeason = (s) =>
+  fetch(`${BASE}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(s),
+  }).then((r) => r.json());
+
+export const updateSeason = (id, s) =>
+  fetch(`${BASE}/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(s),
+  }).then((r) => r.json());
+
+export const deleteSeason = (id) =>
+  fetch(`${BASE}/${id}`, { method: "DELETE" });
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\api\series.js
+--------------------------------------------------------------------------------
+const BASE = "/api/1.0/series";
+
+export const fetchAllSeries = () =>
+  fetch(`${BASE}`).then((r) => r.json());
+
+export const fetchSeries = (id) => fetch(`${BASE}/${id}`).then((r) => r.json());
+
+export async function fetchSeriesPaged({
+  page = 0,
+  size = 9,
+  genreId = null,
+  directorId = null,
+  sort = null,
+}) {
+  const params = new URLSearchParams({
+    page,
+    size,
+  });
+
+  if (genreId) params.append("genreId", genreId);
+  if (directorId) params.append("directorId", directorId);
+  if (sort) params.append("sort", sort);
+
+  const response = await fetch(`${BASE}/paged?${params.toString()}`);
+  if (!response.ok) throw new Error("Ошибка загрузки сериалов");
+
+  return response.json();
+}
+
+
+export const createSeries = (m) =>
+  fetch(`${BASE}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(m),
+  }).then((r) => r.json());
+
+export const updateSeries = (id, m) =>
+  fetch(`${BASE}/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(m),
+  }).then((r) => r.json());
+
+export const deleteSeries = (id) => fetch(`${BASE}/${id}`, { method: "DELETE" });
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\components\episodeModal.jsx
+--------------------------------------------------------------------------------
+import { useState } from "react";
+
+export default function EpisodeModal({ seasonId, onSave }) {
+  const [number, setNumber] = useState("");
+  const [title, setTitle] = useState("");
+  const [durationMin, setDuration] = useState("");
+
+  function submit(e) {
+    e.preventDefault();
+    onSave({
+      number: Number(number),
+      title,
+      durationMin: Number(durationMin),
+      seasonId
+    });
+    setNumber("");
+    setTitle("");
+    setDuration("");
+  }
+
+  return (
+    <div className="modal fade" id="episodeModal" tabIndex="-1">
+      <div className="modal-dialog">
+        <form className="modal-content" onSubmit={submit}>
+          <div className="modal-header">
+            <h5 className="modal-title">Добавить серию</h5>
+            <button type="button" className="btn-close" data-bs-dismiss="modal"/>
+          </div>
+
+          <div className="modal-body">
+            <input
+              className="form-control mb-2"
+              placeholder="Номер серии"
+              type="number"
+              value={number}
+              onChange={e => setNumber(e.target.value)}
+              required
+            />
+            <input
+              className="form-control mb-2"
+              placeholder="Название"
+              value={title}
+              onChange={e => setTitle(e.target.value)}
+              required
+            />
+            <input
+              className="form-control"
+              placeholder="Длительность (мин)"
+              type="number"
+              value={durationMin}
+              onChange={e => setDuration(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="modal-footer">
+            <button className="btn btn-primary" type="submit" data-bs-dismiss="modal">
+              Сохранить
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\components\footer.jsx
+--------------------------------------------------------------------------------
+export default function Footer() {
+  return (
+    <footer className="bg-dark text-white mt-auto">
+      <div className="container py-3 d-flex flex-column flex-md-row justify-content-between align-items-center">
+        <div>
+          <p className="mb-1">
+            <i className="bi bi-telephone-fill me-1"></i>
+            +7&nbsp;123&nbsp;456&nbsp;7890
+          </p>
+          <p className="mb-0">
+            <i className="bi bi-geo-alt-fill me-1"></i>
+            г. Москва, ул. Примерная, 1
+          </p>
+        </div>
+        <div className="mt-2 mt-md-0">
+          <a href="#" className="text-white me-3">
+            <i className="bi bi-telegram fs-4"></i>
+          </a>
+          <a href="#" className="text-white">
+            <i className="bi bi-youtube fs-4"></i>
+          </a>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\components\navbar.jsx
+--------------------------------------------------------------------------------
+import { Link } from 'react-router-dom';
+
+export default function Navbar() {
+  return (
+    <nav className="navbar navbar-expand-md navbar-dark bg-primary">
+      <div className="container">
+        <Link to="/" className="navbar-brand d-flex align-items-center">
+          <i className="bi bi-film fs-3 me-2"></i>
+          <span className="fs-4">Онлайн-кинотеатр</span>
+        </Link>
+
+        {/* Кнопка-бургер */}
+        <button
+          className="navbar-toggler"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#mainNavbar"
+        >
+          <span className="navbar-toggler-icon"></span>
+        </button>
+
+        {/* Выпадающее меню */}
+        <div className="collapse navbar-collapse" id="mainNavbar">
+          <ul className="navbar-nav ms-auto">
+            <li className="nav-item">
+              <Link to="/series" className="nav-link text-white">Сериалы</Link>
+            </li>
+            <li className="nav-item">
+              <Link to="/library" className="nav-link text-white">Библиотека</Link>
+            </li>
+            <li className="nav-item">
+              <Link to="/about" className="nav-link text-white">
+                <i className="bi bi-info-circle"></i> О нас
+              </Link>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\components\seasonModal.jsx
+--------------------------------------------------------------------------------
+import { useState } from "react";
+
+export default function SeasonModal({ seriesId, onSave }) {
+  const [number, setNumber] = useState("");
+  const [title, setTitle] = useState("");
+
+  function submit(e) {
+    e.preventDefault();
+    onSave({
+      number: Number(number),
+      title,
+      seriesId
+    });
+    setNumber("");
+    setTitle("");
+  }
+
+  return (
+    <div className="modal fade" id="seasonModal" tabIndex="-1">
+      <div className="modal-dialog">
+        <form className="modal-content" onSubmit={submit}>
+          <div className="modal-header">
+            <h5 className="modal-title">Добавить сезон</h5>
+            <button type="button" className="btn-close" data-bs-dismiss="modal"/>
+          </div>
+
+          <div className="modal-body">
+            <input
+              className="form-control mb-2"
+              placeholder="Номер сезона"
+              type="number"
+              value={number}
+              onChange={e => setNumber(e.target.value)}
+              required
+            />
+            <input
+              className="form-control"
+              placeholder="Название"
+              value={title}
+              onChange={e => setTitle(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="modal-footer">
+            <button className="btn btn-primary" type="submit" data-bs-dismiss="modal">
+              Сохранить
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\components\seriesCard.jsx
+--------------------------------------------------------------------------------
+export default function SeriesCard({series, onEdit, onDelete}) {
+  return (
+    <div className="card h-100">
+      <img src={series.img} className="card-img-top" alt={series.title}/>
+      <div className="card-body">
+        <h5>{series.title}</h5>
+        <h6>{series.description}</h6>
+        <p>{series.genre?.name || "Не найден"}</p>
+        <p><em>{series.director?.name || "Не найден"}</em></p>
+        <button className="btn btn-warning me-2" onClick={onEdit}>Редактировать</button>
+        <button className="btn btn-danger" onClick={onDelete}>Удалить</button>
+      </div>
+    </div>
+  );
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\components\seriesForm.jsx
+--------------------------------------------------------------------------------
+import { useState, useEffect } from 'react';
+import * as API from '../api/series';
+import * as genreAPI from '../api/genres';
+import * as dirAPI from '../api/directors';
+
+export default function SeriesForm({ id, onSuccess }) {
+  const [title, setTitle] = useState('');
+  const [description, setDesc] = useState('');
+  const [img, setImage] = useState('');
+  const [genreId, setGenre] = useState('');
+  const [directorId, setDirector] = useState('');
+  const [genres, setGenres] = useState([]);
+  const [dirs, setDirs] = useState([]);
+
+  useEffect(() => {
+    genreAPI.fetchGenres().then(setGenres);
+    dirAPI.fetchDirectors().then(setDirs);
+
+    if (id) {
+      API.fetchSeries(id).then((m) => {
+        setTitle(m.title);
+        setDesc(m.description);
+        setImage(m.img);
+        setGenre(m.genreId);
+        setDirector(m.directorId);
+      });
+    }
+  }, [id]);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const series = { title, description, img, genreId, directorId };
+    if (id) await API.updateSeries(id, series);
+    else await API.createSeries(series);
+    onSuccess();
+  }
+
+  function handleFileChange(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onloadend = () => {
+    setImage(reader.result); // base64 строка
+  };
+  reader.readAsDataURL(file); // читаем файл в base64
+}
+
+  return (
+    <form onSubmit={handleSubmit} className="container py-4">
+      <h2>{id ? 'Редактировать' : 'Добавить'} сериал</h2>
+
+      <div className="mb-3">
+        <label className="form-label">Название</label>
+        <input
+          type="text"
+          className="form-control"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          required
+        />
+      </div>
+
+      <div className="mb-3">
+        <label className="form-label">Описание</label>
+        <textarea
+          className="form-control"
+          value={description}
+          onChange={(e) => setDesc(e.target.value)}
+          required
+        ></textarea>
+      </div>
+
+      <div className="mb-3">
+        <label className="form-label">Изображение (файл)</label>
+        <input
+            type="file"
+            className="form-control"
+            onChange={handleFileChange}
+            accept="image/*"
+        />
+      </div>
+      {img && (
+        <div className="mb-3">
+            <label className="form-label">Предпросмотр:</label><br />
+            <img src={img} alt="preview" className="img-thumbnail" style={{ maxHeight: "200px" }} />
+        </div>
+      )}
+
+      <div className="mb-3">
+        <label className="form-label">Жанр</label>
+        <select
+          className="form-select"
+          value={genreId}
+          onChange={(e) => setGenre(Number(e.target.value))}
+          required
+        >
+          <option value="">-- выбрать жанр --</option>
+          {genres.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="mb-3">
+        <label className="form-label">Режиссер</label>
+        <select
+          className="form-select"
+          value={directorId}
+          onChange={(e) => setDirector(Number(e.target.value))}
+          required
+        >
+          <option value="">-- выбрать режиссера --</option>
+          {dirs.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <button type="submit" className="btn btn-primary">
+        {id ? 'Сохранить' : 'Создать'}
+      </button>
+    </form>
+  );
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\components\seriesList.jsx
+--------------------------------------------------------------------------------
+import SeriesCard from './seriesCard';
+export default function SeriesList({ series, onEdit, onDelete }) {
+  return (
+    <div className="row g-4">
+      {series.map(m => (
+        <div key={m.id} className="col-sm-6 col-lg-4">
+          <SeriesCard series={m} onEdit={()=>onEdit(m)} onDelete={()=>onDelete(m.id)} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\hooks\useDirectors.js
+--------------------------------------------------------------------------------
+import { useEffect, useState } from "react";
+import * as DirectorAPI from "../api/directors";
+
+export function useDirectors() {
+  const [directors, setDirectors] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    DirectorAPI.fetchDirectors()
+      .then(setDirectors)
+      .finally(() => setLoading(false));
+  }, []);
+
+  return { directors, loading, setDirectors };
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\hooks\useEpisodes.js
+--------------------------------------------------------------------------------
+import { useState, useEffect } from "react";
+import * as API from "../api/episodes";
+
+export function useEpisodes(seasonId) {
+  const [episodes, setEpisodes] = useState([]);
+
+  useEffect(() => {
+    if (seasonId) load();
+  }, [seasonId]);
+
+  async function load() {
+    const data = await API.fetchEpisodesBySeason(seasonId);
+    setEpisodes(data);
+  }
+
+  async function remove(id) {
+    await API.deleteEpisode(id);
+    await load();
+  }
+
+  async function save(episode) {
+    if (episode.id) await API.updateEpisode(episode.id, episode);
+    else await API.createEpisode(episode);
+    await load();
+  }
+
+  return { episodes, remove, save };
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\hooks\useGenres.js
+--------------------------------------------------------------------------------
+import { useEffect, useState } from "react";
+import * as GenreAPI from "../api/genres";
+
+export function useGenres() {
+  const [genres, setGenres] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    GenreAPI.fetchGenres()
+      .then(setGenres)
+      .finally(() => setLoading(false));
+  }, []);
+
+  return { genres, loading, setGenres };
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\hooks\usePagedSeries.js
+--------------------------------------------------------------------------------
+import { useState, useEffect } from "react";
+import { fetchSeriesPaged } from "../api/series";
+
+export function usePagedSeries(initialPageSize = 9) {
+  const [page, setPage] = useState(0);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [pageSize, setPageSize] = useState(initialPageSize);
+
+  const [genreId, setGenreId] = useState(null);
+  const [directorId, setDirectorId] = useState(null);
+
+  async function load(p = page) {
+    setLoading(true);
+
+    const result = await fetchSeriesPaged({
+      page: p,
+      size: pageSize,
+      genreId,
+      directorId,
+    });
+
+    setData(result);
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    load(page);
+  }, [page, pageSize, genreId, directorId]);
+
+  return {
+    data,
+    page,
+    pageSize,
+    loading,
+
+    genreId,
+    directorId,
+
+    setGenreId: (id) => {
+      setPage(0);
+      setGenreId(id);
+    },
+
+    setDirectorId: (id) => {
+      setPage(0);
+      setDirectorId(id);
+    },
+
+    next: () => setPage((p) => p + 1),
+    prev: () => setPage((p) => Math.max(0, p - 1)),
+
+    setPageSize: (size) => {
+      setPage(0);
+      setPageSize(size);
+    },
+  };
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\hooks\useSeasons.js
+--------------------------------------------------------------------------------
+import { useState, useEffect } from "react";
+import * as API from "../api/seasons";
+
+export function useSeasons(seriesId) {
+  const [seasons, setSeasons] = useState([]);
+
+  useEffect(() => {
+    if (seriesId) load();
+  }, [seriesId]);
+
+  async function load() {
+    const data = await API.fetchSeasonsBySeries(seriesId);
+    setSeasons(data);
+  }
+
+  async function remove(id) {
+    await API.deleteSeason(id);
+    await load();
+  }
+
+  async function save(season) {
+    if (season.id) await API.updateSeason(season.id, season);
+    else await API.createSeason(season);
+    await load();
+  }
+
+  return { seasons, remove, save };
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\hooks\useSeries.js
+--------------------------------------------------------------------------------
+import { useState, useEffect } from "react";
+import * as API from "../api/series";
+import * as GenreAPI from "../api/genres";
+import * as DirectorAPI from "../api/directors";
+
+export function useSeries() {
+  const [series, setSeries] = useState([]);
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function load() {
+    const [series, genres, directors] = await Promise.all([
+      API.fetchAllSeries(),
+      GenreAPI.fetchGenres(),
+      DirectorAPI.fetchDirectors(),
+    ]);
+
+    setSeries(series);
+  }
+
+  async function remove(id) {
+    await API.deleteSeries(id);
+    await load();
+  }
+
+  async function save(series) {
+    if (series.id) await API.updateSeries(series.id, series);
+    else await API.createSeries(series);
+    await load();
+  }
+
+  return { series, remove, save };
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\main.jsx
+--------------------------------------------------------------------------------
+import React from "react";
+import ReactDOM from "react-dom/client";
+import App from "./App";
+import 'bootstrap/dist/js/bootstrap.bundle.min.js';
+
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\pages\AboutPage.jsx
+--------------------------------------------------------------------------------
+export default function AboutPage() {
+  return (
+    <>
+    <main className="container my-5">
+      <h2>Лучший кинотеатр на просторах интернета</h2>
+      <p>Контакты:</p>
+      <ul>
+        <li>Телефон: 88005553535</li>
+        <li>Почта: spoiler@gmail.com</li>
+      </ul>
+    </main>
+    </>
+  );
+}
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\pages\DirectorsPage.jsx
+--------------------------------------------------------------------------------
+import React, { useState } from "react";
+import { useDirectors } from "../hooks/useDirectors";
+import * as DirectorAPI from "../api/directors";
+
+export default function DirectorsPage() {
+  const { directors, loading, setDirectors } = useDirectors();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [current, setCurrent] = useState({ id: null, name: "" });
+
+  if (loading) return <p>Загрузка...</p>;
+
+  const openModal = (director = { id: null, name: "" }) => {
+    setCurrent(director);
+    setModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setCurrent({ id: null, name: "" });
+    setModalOpen(false);
+  };
+
+  const saveDirector = async () => {
+    try {
+      let result;
+      if (current.id) {
+        result = await DirectorAPI.updateDirector(current.id, current);
+        setDirectors(directors.map(d => (d.id === result.id ? result : d)));
+      } else {
+        result = await DirectorAPI.createDirector(current);
+        setDirectors([...directors, result]);
+      }
+      closeModal();
+    } catch (err) {
+      alert("Ошибка сохранения: " + err.message);
+    }
+  };
+
+  const deleteDirector = async (id) => {
+    if (!window.confirm("Удалить режиссера?")) return;
+    try {
+      await DirectorAPI.deleteDirector(id);
+      setDirectors(directors.filter(d => d.id !== id));
+    } catch (err) {
+      alert("Ошибка удаления: " + err.message);
+    }
+  };
+
+  return (
+    <div className="container my-5">
+      <h2>Режиссеры</h2>
+      <button className="btn btn-success mb-3" onClick={() => openModal()}>
+        Добавить режиссера
+      </button>
+
+      <ul className="list-group">
+        {directors.map((d) => (
+          <li
+            key={d.id}
+            className="list-group-item d-flex justify-content-between align-items-center"
+          >
+            {d.name}
+            <div>
+              <button
+                className="btn btn-sm btn-primary me-2"
+                onClick={() => openModal(d)}
+              >
+                Редактировать
+              </button>
+              <button
+                className="btn btn-sm btn-danger"
+                onClick={() => deleteDirector(d.id)}
+              >
+                Удалить
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      {/* Модальная форма */}
+      {modalOpen && (
+        <div
+          className="modal show d-block"
+          tabIndex="-1"
+          style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
+        >
+          <div className="modal-dialog">
+            <div className="modal-content">
+              <div className="modal-header">
+                <h5 className="modal-title">
+                  {current.id ? "Редактировать" : "Добавить"} режиссера
+                </h5>
+                <button className="btn-close" onClick={closeModal}></button>
+              </div>
+              <div className="modal-body">
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Имя"
+                  value={current.name}
+                  onChange={(e) =>
+                    setCurrent({ ...current, name: e.target.value })
+                  }
+                />
+              </div>
+              <div className="modal-footer">
+                <button className="btn btn-secondary" onClick={closeModal}>
+                  Отмена
+                </button>
+                <button className="btn btn-primary" onClick={saveDirector}>
+                  Сохранить
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\pages\FormPage.jsx
+--------------------------------------------------------------------------------
+import { useParams, useNavigate } from 'react-router-dom';
+import SeriesForm from '../components/seriesForm'; // отдельный компонент
+
+export default function FormPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  return <SeriesForm id={id} onSuccess={() => navigate('/library')} />;
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\pages\GenresPage.jsx
+--------------------------------------------------------------------------------
+import React, { useState } from "react";
+import { useGenres } from "../hooks/useGenres";
+import * as GenreAPI from "../api/genres";
+
+export default function GenresPage() {
+  const { genres, loading, setGenres } = useGenres();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [current, setCurrent] = useState({ id: null, name: "" });
+
+  if (loading) return <p>Загрузка...</p>;
+
+  const openModal = (genre = { id: null, name: "" }) => {
+    setCurrent(genre);
+    setModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setCurrent({ id: null, name: "" });
+    setModalOpen(false);
+  };
+
+  const saveGenre = async () => {
+    try {
+      let result;
+      if (current.id) {
+        result = await GenreAPI.updateGenre(current.id, current);
+        setGenres(genres.map(g => (g.id === result.id ? result : g)));
+      } else {
+        result = await GenreAPI.createGenre(current);
+        setGenres([...genres, result]);
+      }
+      closeModal();
+    } catch (err) {
+      alert("Ошибка сохранения: " + err.message);
+    }
+  };
+
+  const deleteGenre = async (id) => {
+    if (!window.confirm("Удалить жанр?")) return;
+    try {
+      await GenreAPI.deleteGenre(id);
+      setGenres(genres.filter(g => g.id !== id));
+    } catch (err) {
+      alert("Ошибка удаления: " + err.message);
+    }
+  };
+
+  return (
+    <div className="container my-5">
+      <h2>Жанры</h2>
+      <button className="btn btn-success mb-3" onClick={() => openModal()}>
+        Добавить жанр
+      </button>
+
+      <ul className="list-group">
+        {genres.map((g) => (
+          <li
+            key={g.id}
+            className="list-group-item d-flex justify-content-between align-items-center"
+          >
+            {g.name}
+            <div>
+              <button
+                className="btn btn-sm btn-primary me-2"
+                onClick={() => openModal(g)}
+              >
+                Редактировать
+              </button>
+              <button
+                className="btn btn-sm btn-danger"
+                onClick={() => deleteGenre(g.id)}
+              >
+                Удалить
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      {/* Модальная форма */}
+      {modalOpen && (
+        <div
+          className="modal show d-block"
+          tabIndex="-1"
+          style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
+        >
+          <div className="modal-dialog">
+            <div className="modal-content">
+              <div className="modal-header">
+                <h5 className="modal-title">
+                  {current.id ? "Редактировать" : "Добавить"} жанр
+                </h5>
+                <button className="btn-close" onClick={closeModal}></button>
+              </div>
+              <div className="modal-body">
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Название"
+                  value={current.name}
+                  onChange={(e) =>
+                    setCurrent({ ...current, name: e.target.value })
+                  }
+                />
+              </div>
+              <div className="modal-footer">
+                <button className="btn btn-secondary" onClick={closeModal}>
+                  Отмена
+                </button>
+                <button className="btn btn-primary" onClick={saveGenre}>
+                  Сохранить
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\pages\HomePage.jsx
+--------------------------------------------------------------------------------
+import { useSeries } from "../hooks/useSeries";
+import { useNavigate } from "react-router-dom";
+
+export default function HomePage() {
+  const { series } = useSeries();
+  const navigate = useNavigate();
+
+  return (
+    <main className="flex-grow-1 pt-4">
+      <div className="container my-5">
+        <h2>Каталог сериалов</h2>
+
+        <div className="row g-4">
+          {series.map(s => (
+            <div key={s.id} className="col-sm-6 col-lg-4">
+              <div
+                className="card h-100 cursor-pointer"
+                onClick={() => navigate(`/series/${s.id}`)}
+              >
+                <img
+                  src={s.img || "/img/default-poster.jpg"}
+                  className="card-img-top"
+                  alt={s.title}
+                />
+                <div className="card-body">
+                  <h5>{s.title}</h5>
+                  <p>{s.genre?.name}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+      </div>
+    </main>
+  );
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\pages\LibraryPage.jsx
+--------------------------------------------------------------------------------
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import SeriesList from '../components/seriesList';
+import { useSeries } from '../hooks/useSeries';
+
+export default function LibraryPage() {
+  const { series, remove } = useSeries();
+  const navigate = useNavigate();
+
+  return (
+    <main className="flex-grow-1 pt-4">
+      <div className="container my-5">
+        <h2>Добавить сериал в библиотеку</h2>
+          <button
+            className="btn btn-success my-3"
+            onClick={() => navigate('/form')}>Добавить</button>
+        {/* Кнопки управления жанрами и режиссерами */}
+        <div className="mb-4">
+          <button
+            className="btn btn-primary me-2"
+            onClick={() => navigate('/directors')}
+          >
+            Управление режиссерами
+          </button>
+          <button
+            className="btn btn-secondary"
+            onClick={() => navigate('/genres')}
+          >
+            Управление жанрами
+          </button>
+        </div>
+        <div id="seriesList" className="row g-4 mb-5 mt-1">
+          <h3>Моя библиотека</h3>
+          <SeriesList
+            series={series}
+            onEdit={(m) => navigate(`/form/${m.id}`)}
+            onDelete={remove}
+          />
+        </div>
+      </div>
+    </main>
+  );
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\pages\SeasonDetailsPage.jsx
+--------------------------------------------------------------------------------
+import { useParams } from "react-router-dom";
+import { useEpisodes } from "../hooks/useEpisodes";
+import EpisodeModal from "../components/episodeModal";
+
+export default function SeasonDetailsPage() {
+  const { id } = useParams();
+  const { episodes, remove, save } = useEpisodes(id);
+
+  return (
+    <main className="container py-4">
+      <h2>Серии</h2>
+
+      <button
+        className="btn btn-success mb-3"
+        data-bs-toggle="modal"
+        data-bs-target="#episodeModal"
+      >
+        Добавить серию
+      </button>
+
+      <EpisodeModal seasonId={id} onSave={save} />
+
+      <ul className="list-group">
+        {episodes.map(e => (
+          <li key={e.id} className="list-group-item d-flex justify-content-between">
+            <span>{e.number}. {e.title} <i>{e.durationMin} мин.</i></span>
+            <button className="btn btn-sm btn-danger" onClick={() => remove(e.id)}>
+              Удалить
+            </button>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\pages\SeriesDetailsPage.jsx
+--------------------------------------------------------------------------------
+import { useParams } from "react-router-dom";
+import { useSeries } from "../hooks/useSeries";
+import { useSeasons } from "../hooks/useSeasons";
+import SeasonModal from "../components/seasonModal";
+
+export default function SeriesDetailsPage() {
+  const { id } = useParams();
+  const { series } = useSeries();
+  const { seasons, save, remove } = useSeasons(id);
+
+  const currentSeries = series.find(s => String(s.id) === id);
+
+  return (
+    <main className="container my-5">
+      <h2>
+        Сериал: {currentSeries ? currentSeries.title : "Загрузка..."}
+      </h2>
+
+      <button
+        className="btn btn-success mb-3"
+        data-bs-toggle="modal"
+        data-bs-target="#seasonModal"
+      >
+        Добавить сезон
+      </button>
+
+      <div className="row g-4">
+        {seasons.map((s) => (
+          <div key={s.id} className="col-sm-6 col-lg-4">
+            <div className="card h-100">
+              <div className="card-body">
+                <h5>Сезон {s.number}</h5>
+                <p>{s.title}</p>
+
+                <a href={`/seasons/${s.id}`} className="btn btn-outline-primary me-2">
+                  Серии
+                </a>
+
+                <button
+                  className="btn btn-danger"
+                  onClick={() => remove(s.id)}
+                >
+                  Удалить
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <SeasonModal seriesId={id} onSave={save} />
+    </main>
+  );
+}
+
+
+--------------------------------------------------------------------------------
+FILE: ./front/src\pages\SeriesPage.jsx
+--------------------------------------------------------------------------------
+import { usePagedSeries } from "../hooks/usePagedSeries";
+import { useGenres } from "../hooks/useGenres";
+import { useDirectors } from "../hooks/useDirectors";
+
+export default function SeriesPage() {
+  const { genres } = useGenres();
+  const { directors } = useDirectors();
+  const {
+  data,
+  loading,
+  page,
+  pageSize,
+  setPageSize,
+  next,
+  prev,
+  setGenreId,
+  setDirectorId,
+} = usePagedSeries(6);
+
+  if (loading) return <p className="container">Загрузка...</p>;
+  if (!data) return <p className="container">Нет данных</p>;
+
+  return (
+    <main className="flex-grow-1 pt-4">
+      <div className="container my-5">
+
+        <h2>Сериалы</h2>
+
+        <div className="row mb-4 align-items-end">
+          <div className="col-md-4">
+            <label className="form-label">Жанр</label>
+            <select
+              className="form-select"
+              onChange={(e) =>
+                setGenreId(e.target.value ? Number(e.target.value) : null)
+              }
+            >
+              <option value="">Все жанры</option>
+              {genres.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="col-md-4">
+            <label className="form-label">Режиссёр</label>
+            <select
+              className="form-select"
+              onChange={(e) =>
+                setDirectorId(e.target.value ? Number(e.target.value) : null)
+              }
+            >
+              <option value="">Все режиссёры</option>
+              {directors.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="col-md-4">
+            <label className="form-label">На странице</label>
+            <select
+              className="form-select"
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+            >
+              <option value={3}>3</option>
+              <option value={6}>6</option>
+              <option value={9}>9</option>
+              <option value={12}>12</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="row g-4">
+          {data.content.map(s => (
+            <div key={s.id} className="col-sm-6 col-lg-4">
+              <div className="card h-100">
+                <img src={s.img} className="card-img-top" />
+                <div className="card-body">
+                  <h5>{s.title}</h5>
+                  <p>{s.description}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Пагинация */}
+        <div className="d-flex justify-content-between mt-4">
+          <button onClick={prev} disabled={page === 0} className="btn btn-outline-primary">
+            ← Назад
+          </button>
+          <span>Страница {page + 1}</span>
+          <button onClick={next} disabled={data.last} className="btn btn-outline-primary">
+            Вперёд →
+          </button>
+        </div>
+
+      </div>
+    </main>
+  );
+}
+

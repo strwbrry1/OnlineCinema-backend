@@ -1,0 +1,14 @@
+# Conversion to YAML from Properties formar report
+# Warnings:
+# - The yaml file had comments which are lost in the refactoring!
+spring:
+  application:
+    name: backend
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  liquibase:
+    enabled: true
+    drop-first: false
+    change-log: classpath:db/master.yml

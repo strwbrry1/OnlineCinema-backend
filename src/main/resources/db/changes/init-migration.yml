@@ -1,0 +1,26 @@
+databaseChangeLog:
+    - changeSet:
+          id: create-sequences
+          author: user
+          changes:
+              - createSequence:
+                    sequenceName: courses_seq
+                    startValue: 1
+                    incrementBy: 50
+                    minValue: 1
+                    cycle: false
+                    dataType: bigint
+              - createSequence:
+                    sequenceName: groups_seq
+                    startValue: 1
+                    incrementBy: 50
+                    minValue: 1
+                    cycle: false
+                    dataType: bigint
+              - createSequence:
+                    sequenceName: students_seq
+                    startValue: 1
+                    incrementBy: 50
+                    minValue: 1
+                    cycle: false
+                    dataType: bigint

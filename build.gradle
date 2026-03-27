@@ -1,0 +1,156 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '3.5.5'
+	id 'io.spring.dependency-management' version '1.1.7'
+    id 'org.liquibase.gradle' version '2.2.2'
+}
+
+group = 'ru.ulstu'
+version = '0.0.1-SNAPSHOT'
+description = 'Server project for front'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+ext {
+    springdocVersion = "2.8.11"
+}
+
+configurations {
+	compileOnly {
+		extendsFrom annotationProcessor
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+liquibase {
+    activities {
+        main {
+            changeLogFile 'src/main/resources/db/changes/master.yml'
+            url 'jdbc:postgresql://localhost:5432/moviedb'
+            username 'postgres'
+            password 'postgres'
+        }
+    }
+    runList = 'main'
+}
+
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+
+// =======================
+//   PROFILE ALIAS TASKS
+// =======================
+
+// запуск DEV-профиля
+tasks.register("runDev") {
+    group = "application"
+    description = "Launch Spring Boot DEV profile"
+    dependsOn("bootRun")
+    doFirst {
+        System.setProperty("spring.profiles.active", "dev")
+    }
+}
+
+// запуск PROD-профиля
+tasks.register("runProd") {
+    group = "application"
+    description = "Run Spring Boot with PROD profile"
+    doFirst {
+        bootRun.systemProperty "spring.profiles.active", "prod"
+    }
+    finalizedBy bootRun
+}
+
+
+// сборка JAR с фронтендом — только в профиле front
+tasks.register("buildFront") {
+    group = "build"
+    description = "Build Spring Boot JAR with react-frontend"
+    dependsOn("bootJar")
+    doFirst {
+        System.setProperty("spring.profiles.active", "front")
+    }
+}
+
+def frontendDir = file("$projectDir/front")
+
+
+println "Frontend path resolved to: ${frontendDir.absolutePath}"
+
+if (!frontendDir.exists()) {
+    throw new GradleException("Frontend app directory does not exist: ${frontendDir.absolutePath}")
+}
+def activeProfile = System.getProperty("spring.profiles.active")
+
+// --------------------------
+//  BUILD FRONTEND ONLY IF: 
+//  - activeProfile == "front"
+// --------------------------
+def isFrontProfile = (activeProfile == "front")
+def npmExe = System.getProperty("os.name").toLowerCase().contains("win")
+        ? "npm.cmd"
+        : "npm"
+
+
+if (project.hasProperty("front")) {
+
+    task npmInstall(type: Exec) {
+        workingDir frontendDir
+        commandLine npmExe, 'install'
+    }
+
+    task npmBuild(type: Exec) {
+        workingDir frontendDir
+        commandLine npmExe, 'run', 'build'
+    }
+
+    npmBuild.dependsOn(npmInstall)
+
+    tasks.register("copyFrontend", Copy) {
+        dependsOn "npmBuild"
+        from("$frontendDir/dist")
+        into("$projectDir/src/main/resources/static")
+    }
+    processResources.dependsOn(copyFrontend)
+    bootJar.dependsOn(processResources)
+}
+// Pass Spring profile to BootRun
+bootRun {
+    if (System.getProperty("spring.profiles.active") != null) {
+        systemProperty "spring.profiles.active", System.getProperty("spring.profiles.active")
+    }
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-web'
+	implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${springdocVersion}"
+
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'jakarta.persistence:jakarta.persistence-api:3.1.0'
+    implementation 'org.liquibase:liquibase-core'
+
+    
+    runtimeOnly 'org.postgresql:postgresql'
+	runtimeOnly 'com.h2database:h2'
+
+	compileOnly 'org.projectlombok:lombok'
+	annotationProcessor 'org.projectlombok:lombok'
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+
